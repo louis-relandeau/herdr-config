@@ -2,7 +2,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, spaces, panes, run, theme, shared, setShared, setAgentOrder, openOverlay, layout, updates, nextCommand, focused } from "herdr";
+import { agents, terminals, spaces, panes, run, theme, shared, setShared, setAgentOrder, openOverlay, layout, updates, nextCommand, focused, exec, home, watchFolder, checking, settings } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -38,6 +38,8 @@ export default class SpaceTree extends View {
     this.scroll = ScrollHandle.new();
     this.nav = [];
     this.cur = null;
+    this.names = new Map();
+    if (!checking()) this.watchNames(cx);
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
@@ -53,6 +55,36 @@ export default class SpaceTree extends View {
     });
   }
 
+
+  // Claude session id -> peer messaging name (e.g. "wes-38"), from ~/.claude/sessions/<pid>.json.
+  watchNames(cx) {
+    const dir = `${home()}/.claude/sessions`;
+    const load = async () => {
+      const r = await exec("sh", ["-c", 'for f in "$1"/*.json; do cat "$f"; echo; done', "sh", dir]).catch(() => null);
+      const m = new Map();
+      for (const line of r?.stdout.split("\n") ?? []) {
+        try { const j = JSON.parse(line); if (j.sessionId && j.name) m.set(j.sessionId, j.name); } catch {}
+      }
+      const same = m.size === this.names.size && [...m].every(([k, v]) => this.names.get(k) === v);
+      this.names = m;
+      return !same;
+    };
+    cx.spawn(async (cx) => {
+      for (;;) {
+        const w = watchFolder(dir);
+        if (await load()) cx.notify();
+        await w;
+      }
+    });
+  }
+
+  // Short handle for a terminal's session: the name's suffix ("38"), or the whole name if that suffix is shared.
+  tag(term) {
+    const name = this.names.get(this.labels.get(term)?.["claude.session"]);
+    if (!name) return null;
+    const short = name.split("-").pop();
+    return [...this.names.values()].filter((n) => n.split("-").pop() === short).length > 1 ? name : short;
+  }
 
   // One entry per direct child of the tree, in order, so its index is the child index.
   item(id, act, fold) {
@@ -200,7 +232,7 @@ export default class SpaceTree extends View {
     return p.program?.agent || !dir ? p.program?.name ?? "terminal" : `${p.program?.name ?? "terminal"} · ${dir}`;
   }
 
-  row(id, depth, t, { on, pic, label, st, dim, click, right, dbl }) {
+  row(id, depth, t, { on, pic, label, st, dim, click, right, dbl, tag }) {
     this.item(id, click);
     return this.mark(h_flex(), id, t).id(id).pl(14 + depth * 16).pr(8).h(28).flex_none().gap(8).items_center().rounded(8).text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
@@ -209,6 +241,7 @@ export default class SpaceTree extends View {
       .on_click(click)
       .when(Boolean(right), (el) => el.on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); right(); }))
       .child(h_flex().w(15).flex_none().justify_center().when(Boolean(pic), (el) => el.child(pic)))
+      .when(Boolean(tag), (el) => el.child(div().flex_none().text_size(11).font_family(settings().font_family ?? "JetBrains Mono").text_color(t.dim).child(`[${tag}]`)))
       .child(div().flex_1().min_w(0).truncate().text_color(dim ? t.muted : t.foreground).child(label))
       .child(this.status(t, st));
   }
@@ -224,7 +257,7 @@ export default class SpaceTree extends View {
         this.row(`pn-${p.pane}`, depth, t, {
           on: shown && (mine.length === 1 || p.focused), pic: icon(p.program, 15, t.foreground),
           label: p.zoomed ? `${this.paneLabel(p)}  Z` : this.paneLabel(p), st: p.status,
-          dim: !shown && (!p.status || p.status === "idle"),
+          dim: !shown && (!p.status || p.status === "idle"), tag: p.terminal && this.tag(p.terminal),
           click: () => run("pane.focus", { pane: p.pane }), ...extra,
         }),
         ...(p.terminal ? this.tree(all, p.terminal).map((k) => this.subRow(k, t, depth)) : []),
@@ -266,6 +299,7 @@ export default class SpaceTree extends View {
     const list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
+    this.labels = new Map(all.map((x) => [x.address, x.labels ?? {}]));
     // Sub-agents that also have a pane would otherwise appear twice.
     const nested = new Set(list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
     const top = list.filter((a) => !nested.has(a.address));
