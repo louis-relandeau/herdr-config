@@ -6,7 +6,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home, layout } from "herdr";
+import { panes, props, run, theme, home, layout, agents, focused, nextCommand } from "herdr";
 
 // Match the first visible tab frame, including the active child of a stack.
 function paneFrame(node) {
@@ -35,8 +35,37 @@ function folder(cwd) {
   return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
 }
 
+function cyclePane(step) {
+  const tab = focused()?.tab;
+  const mine = panes().filter((p) => p.tab === tab);
+  if (mine.length < 2) return;
+  const i = mine.findIndex((p) => p.focused);
+  run("pane.focus", { pane: mine[(i + step + mine.length) % mine.length].pane });
+}
+
+// The next "done" or "blocked" agent after the focused one, wrapping around; with none, the next working one.
+function nextDone() {
+  const list = agents();
+  const i = list.findIndex((a) => a.focused);
+  const rest = [...list.slice(i + 1), ...list.slice(0, i + 1)];
+  const a = rest.find((a) => a.status === "done" || a.status === "blocked") ?? rest.find((a) => a.status === "working");
+  if (!a) return;
+  a.pane ? run("pane.focus", { pane: a.pane }) : run("terminal.peek", { terminal: a.address });
+}
+
 export default class Pane extends View {
-  init() { this.hovered = false; }
+  init(_props, cx) {
+    this.hovered = false;
+    // Every shown header gets these keys; only the focused pane's copy acts, so it works with the sidebar hidden.
+    cx.spawn(async () => {
+      for (;;) {
+        const c = await nextCommand();
+        if (!this.me()?.focused) continue;
+        if (c === "pane-next" || c === "pane-prev") cyclePane(c === "pane-next" ? 1 : -1);
+        else if (c === "agent-done") nextDone();
+      }
+    });
+  }
 
   me() {
     return panes().find((p) => p.pane === props()?.pane);

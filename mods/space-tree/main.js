@@ -41,8 +41,6 @@ export default class SpaceTree extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
-        if (c === "pane-next" || c === "pane-prev") { this.cyclePane(c === "pane-next" ? 1 : -1); continue; }
-        if (c === "agent-done") { this.nextDone(); continue; }
         if (c !== "focus") continue;
         const f = focused();
         const here = [`pn-${f?.pane}`, `space-${f?.space}`].find((id) => this.nav.some((n) => n.id === id));
@@ -55,26 +53,6 @@ export default class SpaceTree extends View {
     });
   }
 
-  // The next "done" or "blocked" (needs you) agent after the focused one, in the tree's order, wrapping around;
-  // with none, the next working one.
-  nextDone() {
-    const all = agents();
-    const by = new Map(all.map((a) => [a.address, a]));
-    const list = (this.agentOrder ?? all.map((a) => a.address)).map((x) => by.get(x)).filter(Boolean);
-    const i = list.findIndex((a) => a.focused);
-    const rest = [...list.slice(i + 1), ...list.slice(0, i + 1)];
-    const a = rest.find((a) => a.status === "done" || a.status === "blocked") ?? rest.find((a) => a.status === "working");
-    if (!a) return;
-    a.pane ? run("pane.focus", { pane: a.pane }) : run("terminal.peek", { terminal: a.address });
-  }
-
-  cyclePane(step) {
-    const tab = focused()?.tab;
-    const mine = panes().filter((p) => p.tab === tab);
-    if (mine.length < 2) return;
-    const i = mine.findIndex((p) => p.focused);
-    run("pane.focus", { pane: mine[(i + step + mine.length) % mine.length].pane });
-  }
 
   // One entry per direct child of the tree, in order, so its index is the child index.
   item(id, act, fold) {
@@ -311,7 +289,6 @@ export default class SpaceTree extends View {
     this.space = null;
     const newSpace = this.item("space-new", () => run("space.new"));
     if (this.cur && !this.nav.some((n) => n.id === this.cur)) this.cur = this.nav[0]?.id ?? null;
-    this.agentOrder = [...order, ...top.filter((a) => !order.includes(a.address)).map((a) => a.address)];
     setAgentOrder([...order, ...top.filter((a) => !order.includes(a.address)).map((a) => a.address)]);
 
     return v_flex().id("space-tree").size_full().min_h(0).bg(t.chrome).text_size(13)

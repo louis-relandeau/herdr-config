@@ -40,8 +40,10 @@
     "alt-[": "tab.prev",
     "ctrl-shift-pagedown": "space.next",
     "ctrl-shift-pageup": "space.prev",
-    "alt-down": "agent.next",
-    "alt-up": "agent.prev",
+    "alt-up": "pane.go:up",
+    "alt-down": "pane.go:down",
+    "alt-shift-down": "agent.next",
+    "alt-shift-up": "agent.prev",
     "ctrl-?": "app.help",
     "ctrl-shift-/": "app.help",
     "ctrl-shift-?": "app.help",
@@ -71,9 +73,9 @@
     "ctrl-shift-y": "layout.toggle:agent-todos",
     "ctrl-b": "layout.toggle:sidebar",
     "ctrl-shift-h": "mod.open:nav-keys",
-    "shift-pagedown": "space-tree.pane-next",
-    "shift-pageup": "space-tree.pane-prev",
-    "ctrl-shift-d": "space-tree.agent-done"
+    "shift-pagedown": "glass-pane.pane-next",
+    "shift-pageup": "glass-pane.pane-prev",
+    "ctrl-shift-d": "glass-pane.agent-done"
   },
   "terminal": {
     "ctrl-backspace": "send:\u0017",
