@@ -13,10 +13,10 @@ function find(node, id) {
   return null;
 }
 
+const LASER = "#ff3b6b", BOLT = 11, LANE = 12;
+
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// Same avatar colors as the shipped spaces mod, so both stay consistent.
-const MARK = { ansi6: "#7cc7d4", ansi3: "#d4a07e", ansi4: "#8ea6d8", ansi5: "#a99acc", ansi2: "#82c8a8", ansi1: "#cc8aa6" };
 const PALETTE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
@@ -39,6 +39,8 @@ export default class SpaceTree extends View {
     this.nav = [];
     this.cur = null;
     this.names = new Map();
+    this.zapSeen = null;
+    this.zap = null;
     if (!checking()) this.watchNames(cx);
     cx.spawn(async (cx) => {
       for (;;) {
@@ -86,9 +88,80 @@ export default class SpaceTree extends View {
     return [...this.names.values()].filter((n) => n.split("-").pop() === short).length > 1 ? name : short;
   }
 
+  // A SendMessage from one session to another (label claude.zap="<to>|<ms>", set by zap-hook.sh) plays once.
+  detectZap(all, cx) {
+    const fresh = this.zapSeen === null;
+    this.zapSeen ??= new Map();
+    for (const x of all) {
+      const v = x.labels?.["claude.zap"];
+      if (!v || this.zapSeen.get(x.address) === v) continue;
+      this.zapSeen.set(x.address, v);
+      const [to, ms] = v.split("|");
+      if (fresh || Date.now() - Number(ms) > 10000) continue;
+      const sid = [...this.names].find(([, n]) => n === to)?.[0];
+      const dest = all.find((y) => sid && y.labels?.["claude.session"] === sid);
+      const a = this.rowAt(x), b = dest && this.rowAt(dest);
+      if (!a || !b || a.y === b.y) continue;
+      this.playZap(a, b, cx);
+    }
+  }
+
+  rowAt(term) {
+    const id = this.rowOf.get(term.address) ?? `space-${term.labels?.["herdr.space"]}`;
+    let y = 10;
+    for (const n of this.nav) {
+      if (n.id === id) return { y };
+      y += n.h + 1;
+    }
+    return null;
+  }
+
+  playZap(from, to, cx) {
+    const key = (this.zap?.key ?? 0) + 1;
+    const travel = Math.max(400, Math.min(1000, Math.abs(to.y - from.y) * 2.6));
+    this.zap = { key, from, to, travel, phase: 0 };
+    const step = (ms, phase) => cx.timer.after(ms, (cx) => {
+      if (this.zap?.key !== key) return;
+      if (phase === null) this.zap = null; else this.zap.phase = phase;
+      cx.notify();
+    });
+    const fire = 1550, hit = fire + travel, jump = hit + 650;
+    [30, 450, 700, 950, 1200, fire, hit, jump, jump + 200].forEach((ms, i) => step(ms, i + 1));
+    step(jump + 900, null);
+  }
+
+  zapLayer(t) {
+    const { key, from, to, travel, phase } = this.zap;
+    const up = to.y < from.y;
+    const clipTop = from.y - 6, clipH = 28, stand = 12;
+    const ease = (duration, easing = "ease-out") => ({ duration, easing });
+    const [pose, local, motion] = [
+      ["grab", stand + 4, 1], ["grab", stand, ease(160)], ["pull", stand + 1.5, ease(200)], ["push", stand, ease(220)],
+      ["knee", stand, ease(200)], ["climb", stand, 1], [up ? "up" : "down", stand, 1], [up ? "up" : "down", stand, 1],
+      ["climb", stand - 7, ease(200)], ["climb", clipH + 1, ease(300, "ease-in")],
+    ][phase];
+    const handY = clipTop + stand + (up ? 2 : 11.5);
+    const hit = to.y + 14, fired = phase >= 6;
+    const bolt = (w, color) => div().id(`zap-bolt-${w}-${key}`).absolute().left(LANE - w / 2).w(w).rounded(w).bg(color)
+      .top(fired ? hit - BOLT / 2 : up ? handY - BOLT : handY).transition("top", { duration: travel, easing: "linear" })
+      .h(fired ? 0 : BOLT).transition("height", { duration: 120, delay: travel, easing: "linear" })
+      .opacity(fired ? 1 : 0).transition("opacity", { duration: 1 });
+    return [
+      div().id(`zap-flash-${key}`).absolute().left(8).right(8).top(to.y).h(28).rounded(8).bg(LASER)
+        .opacity(phase === 7 ? 0.3 : 0).transition("opacity", { duration: phase === 7 ? 120 : 700, easing: "ease-out" }),
+      bolt(6, LASER + "55"), bolt(2.5, "#ffd6de"),
+      div().id(`zap-clip-${key}`).absolute().left(LANE - 8).w(20).top(clipTop).h(clipH).overflow_hidden()
+        .child(svg(`mods/space-tree/stick-${pose}.svg`).id(`zap-man-${key}`).absolute().w(14).h(24).text_color(t.foreground)
+          .left(phase === 6 ? 7 : 5).spring("left", { response: 260, damping: 0.4 })
+          .top(local).transition("top", motion)),
+      div().id(`zap-wall-${key}`).absolute().left(LANE - 7).w(16).h(1.5).rounded(1).bg(t.muted).top(clipTop + clipH)
+        .opacity(phase >= 1 && phase <= 8 ? 1 : 0).transition("opacity", { duration: 250, delay: phase === 9 ? 300 : 0, easing: "ease-out" }),
+    ];
+  }
+
   // One entry per direct child of the tree, in order, so its index is the child index.
-  item(id, act, fold) {
-    this.nav.push({ id, act, fold, space: this.space });
+  item(id, act, fold, h = 28) {
+    this.nav.push({ id, act, fold, h, space: this.space });
     return id;
   }
 
@@ -165,12 +238,13 @@ export default class SpaceTree extends View {
     return div().size(7).mx(3).flex_none();
   }
 
-  spaceRow(s, t, fill, mine, cx) {
+  spaceRow(s, t, mine, cx) {
     const open = !this.folded.has(s.id);
-    const id = this.item(`space-${s.id}`, () => run("space.select", { id: s.id }), mine.length > 0);
+    const id = this.item(`space-${s.id}`, () => run("space.select", { id: s.id }), mine.length > 0, 30);
     return this.mark(h_flex(), id, t)
       .id(id)
-      .px(8)
+      .pl(14)
+      .pr(8)
       .h(30)
       .flex_none()
       .gap(9)
@@ -181,9 +255,8 @@ export default class SpaceTree extends View {
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => run("space.select", { id: s.id }))
       .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } }))
-      .child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#0a0a12").child([...s.name][0]?.toUpperCase() ?? "?"))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
-        .child(div().flex_shrink_0().max_w(150).truncate().text_color(t.foreground).child(s.name))
+        .child(div().flex_shrink_0().max_w(150).truncate().text_size(13.5).font_family("Inter").font_bold().text_color(t.foreground).child(s.name))
         .when(Boolean(s.branch), (el) => el.child(
           h_flex().min_w(0).gap(3).items_center().text_size(11).text_color(t.dim)
             .child(svg("mods/workspace-chrome/git-branch.svg").size(10).flex_none())
@@ -202,7 +275,8 @@ export default class SpaceTree extends View {
     const k = s.t;
     const pic = icon(k.program, 13, t.foreground);
     const open = () => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : run("terminal.peek", { terminal: k.address }));
-    const id = this.item(`sub-${k.address}`, open);
+    const id = this.item(`sub-${k.address}`, open, false, 26);
+    this.rowOf.set(k.address, id);
     return this.mark(h_flex(), id, t)
       .id(id)
       .pl(22 + depth * 16)
@@ -253,6 +327,7 @@ export default class SpaceTree extends View {
     const rename = () => run("tab.rename", { id: tab.id });
     const paneRow = (p, depth, extra) => {
       if (p.status) order.push(p.terminal);
+      if (p.terminal) this.rowOf.set(p.terminal, `pn-${p.pane}`);
       return [
         this.row(`pn-${p.pane}`, depth, t, {
           on: shown && (mine.length === 1 || p.focused), pic: icon(p.program, 15, t.foreground),
@@ -294,7 +369,7 @@ export default class SpaceTree extends View {
   render(cx) {
     const t = theme();
     const sp = spaces();
-    const colors = this.colors(sp);
+    this.colors(sp);
     const collapsed = narrow();
     const list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
@@ -306,13 +381,13 @@ export default class SpaceTree extends View {
 
     const order = [];
     this.nav = [];
+    this.rowOf = new Map();
     this.space = null;
     const rows = collapsed
       ? sp.map((s, i) => this.compact(s, i, t))
       : sp.flatMap((s) => {
           this.space = s.id;
-          const fill = MARK[colors[s.id] ?? "ansi6"] ?? t[colors[s.id]] ?? colors[s.id];
-          const head = this.spaceRow(s, t, fill, s.tabs, cx);
+          const head = this.spaceRow(s, t, s.tabs, cx);
           if (this.folded.has(s.id)) return [head];
           return [head, ...s.tabs.flatMap((tab) => this.tabRows(s, tab, t, all, order)),
             ...(s.active ? [this.row(`tab-new-${s.id}`, 1, t, {
@@ -323,17 +398,19 @@ export default class SpaceTree extends View {
     this.space = null;
     const newSpace = this.item("space-new", () => run("space.new"));
     if (this.cur && !this.nav.some((n) => n.id === this.cur)) this.cur = this.nav[0]?.id ?? null;
+    if (!collapsed) this.detectZap(all, cx);
     setAgentOrder([...order, ...top.filter((a) => !order.includes(a.address)).map((a) => a.address)]);
 
     return v_flex().id("space-tree").size_full().min_h(0).bg(t.chrome).text_size(13)
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
-      .child(v_flex().id("tree").track_scroll(this.scroll).flex_1().min_h(0).px(collapsed ? 0 : 8).pt(10).pb(14).gap(1).overflow_y_scrollbar().mode("always").children(rows)
+      .child(v_flex().id("tree").relative().track_scroll(this.scroll).flex_1().min_h(0).px(collapsed ? 0 : 8).pt(10).pb(14).gap(1).overflow_y_scrollbar().mode("always").children(rows)
         .child(this.mark(h_flex(), newSpace, t).id(newSpace).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).h(28).mt(4).px(collapsed ? 0 : 8).gap(9).items_center().rounded(8).text_color(t.dim)
           .when(collapsed, (el) => el.w(32).justify_center())
           .hover((st) => st.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new"))
           .child(h_flex().size(18).flex_none().items_center().justify_center().child(svg("mods/workspace-chrome/plus.svg").size(13)))
-          .when(!collapsed, (el) => el.child("New space"))))
+          .when(!collapsed, (el) => el.child("New space")))
+        .when(Boolean(this.zap) && !collapsed, (el) => el.children(this.zapLayer(t))))
       .child(h_flex().flex_none().h(34).px(collapsed ? 0 : 10).items_center().when(collapsed, (el) => el.justify_center()).when(!collapsed, (el) => el.justify_end())
         .child(h_flex().id("more").size(26).items_center().justify_center().rounded(6).text_color(t.dim).relative()
           .hover((st) => st.bg(t.hover).text_color(t.foreground))
