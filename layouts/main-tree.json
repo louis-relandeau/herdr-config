@@ -9,14 +9,14 @@
     {
       "id": "dots-top",
       "type": "block",
-      "size": {
-        "px": 8
-      },
       "content": {
         "mod": "focus-dots",
         "props": {
           "side": "top"
         }
+      },
+      "size": {
+        "px": 8
       },
       "window_drag": true
     },
@@ -48,7 +48,7 @@
             }
           ],
           "size": {
-            "px": 286
+            "px": 344
           },
           "min": 44,
           "max": 480,
@@ -81,7 +81,7 @@
                         "height": 30,
                         "position": "top"
                       },
-                      "background": "#0a0b1680",
+                      "background": "#0a0b16b0",
                       "border": {
                         "width": 1,
                         "color": "border"
@@ -149,7 +149,7 @@
                     "mod": "agent-todos"
                   },
                   "size": {
-                    "px": 392
+                    "px": 384
                   },
                   "min": 220,
                   "max": 600
@@ -159,7 +159,7 @@
               "gap": 8
             }
           ],
-          "background": "#0a0b1824",
+          "background": "#0a0b1840",
           "border": {
             "width": 1,
             "color": "border"
@@ -168,38 +168,39 @@
           "resizable": false
         }
       ],
-      "gap": 8,
       "padding": [
         0,
         8
-      ]
+      ],
+      "gap": 8
     },
     {
       "id": "dots-bottom",
       "type": "block",
-      "size": {
-        "px": 8
-      },
       "content": {
         "mod": "focus-dots",
         "props": {
           "side": "bottom"
         }
       },
+      "size": {
+        "px": 8
+      },
       "window_drag": true
     }
   ],
   "background": {
-    "image": "backgrounds/bh2-void-ember.png",
+    "image": "backgrounds/bh2-void-violet.png",
     "fit": "cover"
   },
   "padding": 0,
-  "theme": "void-ember",
+  "theme": "void-violet",
   "terminal_padding": [
     14,
     12
   ],
   "terminal_opacity": 0,
+  "resizable": false,
   "floating": [
     {
       "id": "agent-resume",
@@ -222,6 +223,5 @@
   "traffic_lights": [
     12,
     16
-  ],
-  "resizable": false
+  ]
 }
