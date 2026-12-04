@@ -98,11 +98,11 @@ export default class SpaceTree extends View {
       const next = new Map();
       const seen = new Set();
       for (const sp of spaces()) {
-        const key = `${sp.machine ?? ""}:${sp.folder}`;
-        if (!sp.folder || seen.has(key)) continue;
+        const key = this.jjKey(sp), dir = key.slice(key.indexOf(":") + 1);
+        if (!dir || seen.has(key)) continue;
         seen.add(key);
-        const r = await exec("sh", ["-c", JJ_INFO], { cwd: sp.folder, on: sp.machine, timeout: 10000 }).catch(() => null);
-        const line = r?.stdout.trim();
+        const r = await exec("sh", ["-c", JJ_INFO], { cwd: dir, on: sp.machine, timeout: 10000 }).catch(() => null);
+        const line = r?.stdout.replace(/\n+$/, "");
         if (!line) continue;
         const [bookmark, n, conflict, desc] = line.split("\t");
         next.set(key, { bookmark, past: Number(n) || 0, conflict: conflict === "1", desc });
@@ -112,15 +112,22 @@ export default class SpaceTree extends View {
       return !same;
     };
     cx.timer.every(5000, (cx) => {
-      if (window()?.visible === false || this.polling) return;
-      this.polling = true;
-      cx.spawn(async (cx) => { try { if (await poll()) cx.notify(); } finally { this.polling = false; } });
+      if (window()?.visible === false || Date.now() - (this.polledAt ?? 0) < 4000) return;
+      this.polledAt = Date.now();
+      cx.spawn(async (cx) => { if (await poll()) cx.notify(); });
     });
     cx.spawn(async (cx) => { if (await poll()) cx.notify(); });
   }
 
+  // The space's first terminal's live folder, as Herdr names spaces; space.folder follows focus.
+  jjKey(s) {
+    const ps = panes();
+    const dir = s.tabs.map((tab) => ps.find((p) => p.tab === tab.id && p.cwd)?.cwd).find(Boolean) ?? s.folder;
+    return `${s.machine ?? ""}:${(dir ?? "").replace(/ \(deleted\)$/, "")}`;
+  }
+
   jjLabel(s, t) {
-    const j = this.jj.get(`${s.machine ?? ""}:${s.folder}`);
+    const j = this.jj.get(this.jjKey(s));
     if (!j) return null;
     const text = j.bookmark ? (j.past ? `${j.bookmark} +${j.past}` : j.bookmark) : j.desc;
     if (!text && !j.conflict) return null;
@@ -307,7 +314,7 @@ export default class SpaceTree extends View {
       .on_click(() => run("space.select", { id: s.id }))
       .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } }))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
-        .child(div().flex_shrink_0().max_w(150).truncate().text_size(13.5).font_family("Inter").font_bold().text_color(t.foreground).child(s.name))
+        .child(div().flex_none().text_size(13.5).font_family("Inter").font_bold().text_color(t.foreground).child(s.name.length > 14 ? `${s.name.slice(0, 13).trimEnd()}…` : s.name))
         .when(Boolean(jj), (el) => el.child(jj))
         .when(!jj && Boolean(s.branch), (el) => el.child(
           h_flex().min_w(0).gap(3).items_center().text_size(11).text_color(t.dim)
