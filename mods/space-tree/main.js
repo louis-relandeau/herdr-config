@@ -2,7 +2,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, spaces, panes, run, theme, shared, setShared, setAgentOrder, openOverlay, layout, updates, nextCommand, focused, exec, home, watchFolder, checking, settings } from "herdr";
+import { agents, terminals, spaces, panes, run, theme, shared, setShared, setAgentOrder, openOverlay, layout, updates, nextCommand, focused, exec, home, watchFolder, checking, settings, window } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -12,6 +12,17 @@ function find(node, id) {
   }
   return null;
 }
+
+// "bookmark\tchanges past it\tconflict\tdescription" for the jj repo in cwd; nothing outside one.
+const JJ_INFO = String.raw`
+j() { jj --ignore-working-copy --no-pager --color never log --no-graph "$@" 2>/dev/null; }
+jj --ignore-working-copy root >/dev/null 2>&1 || exit 0
+b=$(j -r 'heads(::@ & bookmarks())' -T 'local_bookmarks.map(|b| b.name()).join(" ") ++ "\n"' | head -n1)
+n=0
+[ -n "$b" ] && n=$(j -r 'heads(::@ & bookmarks())..@ ~ empty()' -T '"x\n"' | wc -l)
+c=$(j -r @ -T 'if(conflict, "1", "0")')
+d=$(j -r 'coalesce(@ ~ (empty() & description(exact:"")), @-)' -T 'description.first_line()' | head -n1)
+printf '%s\t%s\t%s\t%s\n' "$b" "$n" "$c" "$d"`;
 
 const LASER = "#ff3b6b", BOLT = 11, LANE = 12;
 
@@ -41,7 +52,8 @@ export default class SpaceTree extends View {
     this.names = new Map();
     this.zapSeen = null;
     this.zap = null;
-    if (!checking()) this.watchNames(cx);
+    this.jj = new Map();
+    if (!checking()) { this.watchNames(cx); this.watchJj(cx); }
     cx.spawn(async (cx) => {
       for (;;) {
         const c = await nextCommand();
@@ -78,6 +90,44 @@ export default class SpaceTree extends View {
         await w;
       }
     });
+  }
+
+  // Per space folder: nearest jj bookmark, changes past it, conflict on @, and what @ is about.
+  watchJj(cx) {
+    const poll = async () => {
+      const next = new Map();
+      const seen = new Set();
+      for (const sp of spaces()) {
+        const key = `${sp.machine ?? ""}:${sp.folder}`;
+        if (!sp.folder || seen.has(key)) continue;
+        seen.add(key);
+        const r = await exec("sh", ["-c", JJ_INFO], { cwd: sp.folder, on: sp.machine, timeout: 10000 }).catch(() => null);
+        const line = r?.stdout.trim();
+        if (!line) continue;
+        const [bookmark, n, conflict, desc] = line.split("\t");
+        next.set(key, { bookmark, past: Number(n) || 0, conflict: conflict === "1", desc });
+      }
+      const same = next.size === this.jj.size && [...next].every(([k, v]) => JSON.stringify(this.jj.get(k)) === JSON.stringify(v));
+      this.jj = next;
+      return !same;
+    };
+    cx.timer.every(5000, (cx) => {
+      if (window()?.visible === false || this.polling) return;
+      this.polling = true;
+      cx.spawn(async (cx) => { try { if (await poll()) cx.notify(); } finally { this.polling = false; } });
+    });
+    cx.spawn(async (cx) => { if (await poll()) cx.notify(); });
+  }
+
+  jjLabel(s, t) {
+    const j = this.jj.get(`${s.machine ?? ""}:${s.folder}`);
+    if (!j) return null;
+    const text = j.bookmark ? (j.past ? `${j.bookmark} +${j.past}` : j.bookmark) : j.desc;
+    if (!text && !j.conflict) return null;
+    return h_flex().min_w(0).gap(3).items_center().text_size(11).text_color(t.dim)
+      .when(j.conflict, (el) => el.child(div().size(6).flex_none().rounded_full().bg(t.blocked)))
+      .when(Boolean(j.bookmark), (el) => el.child(svg("mods/workspace-chrome/git-branch.svg").size(10).flex_none()))
+      .when(Boolean(text), (el) => el.child(div().min_w(0).truncate().when(!j.bookmark, (d) => d.italic()).child(text)));
   }
 
   // Short handle for a terminal's session: the name's suffix ("38"), or the whole name if that suffix is shared.
@@ -240,6 +290,7 @@ export default class SpaceTree extends View {
 
   spaceRow(s, t, mine, cx) {
     const open = !this.folded.has(s.id);
+    const jj = this.jjLabel(s, t);
     const id = this.item(`space-${s.id}`, () => run("space.select", { id: s.id }), mine.length > 0, 30);
     return this.mark(h_flex(), id, t)
       .id(id)
@@ -257,7 +308,8 @@ export default class SpaceTree extends View {
       .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: s.id } } }))
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
         .child(div().flex_shrink_0().max_w(150).truncate().text_size(13.5).font_family("Inter").font_bold().text_color(t.foreground).child(s.name))
-        .when(Boolean(s.branch), (el) => el.child(
+        .when(Boolean(jj), (el) => el.child(jj))
+        .when(!jj && Boolean(s.branch), (el) => el.child(
           h_flex().min_w(0).gap(3).items_center().text_size(11).text_color(t.dim)
             .child(svg("mods/workspace-chrome/git-branch.svg").size(10).flex_none())
             .child(div().min_w(0).truncate().child(s.branch)))))
