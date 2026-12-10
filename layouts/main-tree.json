@@ -57,13 +57,13 @@
             "color": "border"
           },
           "radius": 0,
-          "resizable": false,
           "focus": {
             "border": {
               "width": 1,
               "color": "accent"
             }
-          }
+          },
+          "resizable": false
         },
         {
           "id": "work",
@@ -152,7 +152,7 @@
                     "mod": "notes"
                   },
                   "size": {
-                    "px": 628
+                    "px": 1073
                   },
                   "min": 280,
                   "max": 800,
@@ -179,6 +179,7 @@
                   },
                   "min": 220,
                   "max": 600,
+                  "hidden": true,
                   "border": {
                     "width": 1,
                     "color": "border"
@@ -220,11 +221,11 @@
     }
   ],
   "background": {
-    "image": "backgrounds/bh2-void-violet.png",
+    "image": "backgrounds/bh2-void-ember.png",
     "fit": "cover"
   },
   "padding": 0,
-  "theme": "void-violet",
+  "theme": "void-ember",
   "terminal_padding": [
     14,
     12
