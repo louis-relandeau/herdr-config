@@ -57,7 +57,13 @@
             "color": "border"
           },
           "radius": 0,
-          "resizable": false
+          "resizable": false,
+          "focus": {
+            "border": {
+              "width": 1,
+              "color": "accent"
+            }
+          }
         },
         {
           "id": "work",
@@ -127,7 +133,17 @@
                   },
                   "min": 280,
                   "max": 900,
-                  "hidden": true
+                  "hidden": true,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "border": {
+                      "width": 1,
+                      "color": "accent"
+                    }
+                  }
                 },
                 {
                   "id": "notes",
@@ -140,7 +156,17 @@
                   },
                   "min": 280,
                   "max": 800,
-                  "hidden": true
+                  "hidden": true,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "border": {
+                      "width": 1,
+                      "color": "accent"
+                    }
+                  }
                 },
                 {
                   "id": "agent-todos",
@@ -152,19 +178,23 @@
                     "px": 384
                   },
                   "min": 220,
-                  "max": 600
+                  "max": 600,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "border": {
+                      "width": 1,
+                      "color": "accent"
+                    }
+                  }
                 }
               ],
-              "padding": 8,
+              "padding": 0,
               "gap": 8
             }
           ],
-          "background": "#0a0b1840",
-          "border": {
-            "width": 1,
-            "color": "border"
-          },
-          "radius": 0,
           "resizable": false
         }
       ],
