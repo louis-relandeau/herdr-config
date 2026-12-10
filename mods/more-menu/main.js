@@ -51,7 +51,7 @@ export default class MoreMenu extends View {
         ["close", "Close window", "x", () => run("window.close"), false]] : []),
     ].filter(Boolean);
     const row = ([id, label, icon, act, on, hint]) =>
-      h_flex().id(`more-${id}`).h(30).px(10).gap(10).items_center().rounded(7).cursor_pointer()
+      h_flex().id(`more-${id}`).h(30).px(10).gap(10).items_center().cursor_pointer()
         .text_color(on ? t.foreground : t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click(() => { closeOverlay(props().overlay); act(); })
         .child(svg(`mods/workspace-chrome/${icon}.svg`).size(14).flex_none().text_color(on ? t.accent : t.dim))

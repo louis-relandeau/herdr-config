@@ -86,7 +86,7 @@ export default class AgentTodos extends View {
     const done = it.s === "done";
     const doing = it.s === "doing";
     const mark = done
-      ? div().size(14).flex_none().rounded(4).bg(t.done).flex().items_center().justify_center()
+      ? div().size(14).flex_none().bg(t.done).flex().items_center().justify_center()
           .child(svg("mods/workspace-chrome/check.svg").size(10).text_color(t.background))
       : doing
         ? div().size(14).flex_none().rounded(7).border(2).border_color(t.working).flex().items_center().justify_center()
@@ -99,7 +99,7 @@ export default class AgentTodos extends View {
       .pl(k === undefined ? 10 : 32)
       .pr(10)
       .py(4)
-      .rounded(6)
+      
       .when(doing, (el) => el.bg(DEEP))
       .hover((s) => s.bg(doing ? DEEP : HOVER))
       .cursor_pointer()
@@ -186,7 +186,7 @@ export default class AgentTodos extends View {
       .id(`card-${a}`)
       .flex_1()
       .min_h(0)
-      .rounded(8)
+      
       .border(1)
       .border_color(current ? t.accent : t.border)
       .bg(glass)

@@ -94,7 +94,7 @@ export default class NavKeys extends View {
   section(t, title, rows, keyW) {
     return v_flex().gap(2).flex_none()
       .child(div().mb(2).text_size(11.5).font_medium().text_color(t.dim).child(title))
-      .children(rows.map(([k, what]) => h_flex().min_h(26).px(8).gap(12).items_center().rounded(6).hover((s) => s.bg(t.hover))
+      .children(rows.map(([k, what]) => h_flex().min_h(26).px(8).gap(12).items_center().hover((s) => s.bg(t.hover))
         .child(div().w(keyW).flex_none().whitespace_nowrap().text_color(t.foreground).font_family(settings().font_family).text_size(11.5).child(k))
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(what))));
   }
@@ -107,7 +107,7 @@ export default class NavKeys extends View {
       .size_full().min_h(0).p(18).gap(14).bg(t.popover).text_size(12.5)
       .child(h_flex().h(22).items_center().justify_between()
         .child(div().text_size(15).font_semibold().text_color(t.foreground).child("Keys"))
-        .child(div().id("esc").px(6).py(2).rounded(5).text_size(11).text_color(t.dim).cursor_pointer()
+        .child(div().id("esc").px(6).py(2).text_size(11).text_color(t.dim).cursor_pointer()
           .hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click(close).child("Esc")))
       .child(h_flex().items_start().gap(24)
         .child(div().flex_1().child(this.section(t, "Navigate", globalRows(NAV), 230)))

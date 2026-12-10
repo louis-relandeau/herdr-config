@@ -204,7 +204,7 @@ export default class SpaceTree extends View {
       .h(fired ? 0 : BOLT).transition("height", { duration: 120, delay: travel, easing: "linear" })
       .opacity(fired ? 1 : 0).transition("opacity", { duration: 1 });
     return [
-      div().id(`zap-flash-${key}`).absolute().left(8).right(8).top(to.y).h(28).rounded(8).bg(LASER)
+      div().id(`zap-flash-${key}`).absolute().left(8).right(8).top(to.y).h(28).bg(LASER)
         .opacity(phase === 7 ? 0.3 : 0).transition("opacity", { duration: phase === 7 ? 120 : 700, easing: "ease-out" }),
       bolt(6, LASER + "55"), bolt(2.5, "#ffd6de"),
       div().id(`zap-clip-${key}`).absolute().left(LANE - 8).w(20).top(clipTop).h(clipH).overflow_hidden()
@@ -288,8 +288,8 @@ export default class SpaceTree extends View {
 
   status(t, st, small = false) {
     if (st === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
-    if (st === "blocked" && small) return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
-    if (st === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
+    if (st === "blocked" && small) return div().size(14).flex_none().bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
+    if (st === "blocked") return div().flex_none().px(6).h(18).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
     if (st === "idle") return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
     if (st === "done") return div().size(7).mx(3).flex_none().rounded(4).bg(t.done);
     return div().size(7).mx(3).flex_none();
@@ -307,7 +307,7 @@ export default class SpaceTree extends View {
       .flex_none()
       .gap(9)
       .items_center()
-      .rounded(8)
+      
       .when(s.active, (el) => el.bg(t.selected))
       .when(!s.active, (el) => el.hover((st) => st.bg(t.hover)))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -323,7 +323,7 @@ export default class SpaceTree extends View {
       .when(Boolean(s.machine), (el) => el.child(div().flex_none().text_size(10).text_color(t.dim).child(s.machine)))
       .when(!open && Boolean(s.status) && s.status !== "idle", (el) => el.child(this.status(t, s.status, true)))
       .when(mine.length > 0, (el) => el.child(
-        div().id(`fold-${s.id}`).flex_none().h(18).px(3).gap(3).flex().items_center().rounded(4).text_size(11).text_color(t.dim)
+        div().id(`fold-${s.id}`).flex_none().h(18).px(3).gap(3).flex().items_center().text_size(11).text_color(t.dim)
           .hover((st) => st.bg(t.hover).text_color(t.foreground))
           .on_click((_e, cx) => { cx.stop_propagation(); this.toggle(s.id, cx); })
           .when(!open, (el) => el.child(String(mine.length)))
@@ -343,13 +343,13 @@ export default class SpaceTree extends View {
       .h(26)
       .flex_none()
       .items_center()
-      .rounded(8)
+      
       .text_size(12)
       .hover((st) => st.bg(t.hover))
       .on_click(open)
       .children(s.lines.map((l) => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), (el) => el.border_l(1.5).border_color(t.input))
-        .when(l === "└" || l === "├", (el) => el.border_b(1.5).rounded_bl(6))))
+        .when(l === "└" || l === "├", (el) => el.border_b(1.5))))
       .when(Boolean(pic), (el) => el.child(div().mr(7).child(pic)))
       .child(div().flex_1().truncate().text_color(t.muted).child(k.name || k.template || k.program?.name || k.address))
       .child(this.status(t, kidStatus(k, this.listed), true));
@@ -367,7 +367,7 @@ export default class SpaceTree extends View {
 
   row(id, depth, t, { on, pic, label, st, dim, click, right, dbl, tag }) {
     this.item(id, click);
-    return this.mark(h_flex(), id, t).id(id).pl(14 + depth * 16).pr(8).h(28).flex_none().gap(8).items_center().rounded(8).text_size(12.5)
+    return this.mark(h_flex(), id, t).id(id).pl(14 + depth * 16).pr(8).h(28).flex_none().gap(8).items_center().text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); if (dbl && e.click_count === 2) dbl(); })
@@ -415,7 +415,7 @@ export default class SpaceTree extends View {
       .relative()
       .w(32)
       .h(26)
-      .rounded(6)
+      
       .justify_center()
       .items_center()
       .when(s.active, (el) => el.bg(t.selected))
@@ -463,7 +463,7 @@ export default class SpaceTree extends View {
     return v_flex().id("space-tree").size_full().min_h(0).bg(t.chrome).text_size(13)
       .track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .child(v_flex().id("tree").relative().track_scroll(this.scroll).flex_1().min_h(0).px(collapsed ? 0 : 8).pt(10).pb(14).gap(1).overflow_y_scrollbar().mode("always").children(rows)
-        .child(this.mark(h_flex(), newSpace, t).id(newSpace).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).h(28).mt(4).px(collapsed ? 0 : 8).gap(9).items_center().rounded(8).text_color(t.dim)
+        .child(this.mark(h_flex(), newSpace, t).id(newSpace).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).h(28).mt(4).px(collapsed ? 0 : 8).gap(9).items_center().text_color(t.dim)
           .when(collapsed, (el) => el.w(32).justify_center())
           .hover((st) => st.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new"))
@@ -471,7 +471,7 @@ export default class SpaceTree extends View {
           .when(!collapsed, (el) => el.child("New space")))
         .when(Boolean(this.zap) && !collapsed, (el) => el.children(this.zapLayer(t))))
       .child(h_flex().flex_none().h(34).px(collapsed ? 0 : 10).items_center().when(collapsed, (el) => el.justify_center()).when(!collapsed, (el) => el.justify_end())
-        .child(h_flex().id("more").size(26).items_center().justify_center().rounded(6).text_color(t.dim).relative()
+        .child(h_flex().id("more").size(26).items_center().justify_center().text_color(t.dim).relative()
           .hover((st) => st.bg(t.hover).text_color(t.foreground))
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click(() => openOverlay({ mod: "more-menu", kind: "popup" }))

@@ -261,13 +261,13 @@ export default class Notes extends View {
 
   tabButton(id, label, t) {
     const on = this.tab === id;
-    return div().id(`notes-tab-${id}`).px(10).py(4).rounded(6).cursor_pointer().text_size(12)
+    return div().id(`notes-tab-${id}`).px(10).py(4).cursor_pointer().text_size(12)
       .text_color(on ? t.foreground : t.muted).when(on, s => s.bg(t.selected)).hover(s => s.bg(t.hover))
       .on_click((_e, cx) => this.select(id, cx)).child(label);
   }
 
   button(id, label, t, fn, primary) {
-    return div().id(id).px(10).py(5).rounded(6).cursor_pointer().text_size(12).flex_none()
+    return div().id(id).px(10).py(5).cursor_pointer().text_size(12).flex_none()
       .bg(primary ? t.solid : t.raised).text_color(primary ? t.solid_foreground : t.foreground)
       .border_1().border_color(primary ? t.solid : t.border).hover(s => s.opacity(0.85))
       .on_click((_e, cx) => fn(cx)).child(label);
@@ -283,14 +283,14 @@ export default class Notes extends View {
           .child(div().truncate().text_size(12).child(since))
           .child(div().truncate().text_size(11).text_color(t.dim).child(`Today ${dur(total)}`)))
         .child(o ? this.button("notes-stop", "Stop", t, cx => this.stop(cx)) : this.button("notes-start", "Start", t, cx => this.start(cx), true)))
-      .child(Input.new(this.task).w_full().px(8).py(5).rounded(6).text_size(12).bg("#00000026").border_1().border_color(t.input));
+      .child(Input.new(this.task).w_full().px(8).py(5).text_size(12).bg("#00000026").border_1().border_color(t.input));
   }
 
   render(cx) {
     this.watchShown(cx);
     const t = theme(), doc = this.tab === "log" ? this.log : this.todos, glass = paneGlass(t);
     const font = settings().font_family ?? "JetBrains Mono";
-    return v_flex().id("notes").size_full().min_h(0).rounded(10).overflow_hidden().bg(glass)
+    return v_flex().id("notes").size_full().min_h(0).overflow_hidden().bg(glass)
       .border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(10).gap(4).items_center().border_b(1).border_color(t.border)
         .child(this.tabButton("todos", "Todos", t))
