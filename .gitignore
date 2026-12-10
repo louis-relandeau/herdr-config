@@ -41,6 +41,9 @@ mods/pane/
 mods/peek/
 mods/picker/
 mods/prompt/
+mods/sheet-pane/
+mods/sheet-side/
+mods/sheet-tabs/
 mods/spaces/
 mods/tabs/
 mods/terminals-bar/
