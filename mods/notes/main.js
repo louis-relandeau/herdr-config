@@ -145,6 +145,7 @@ export default class Notes extends View {
         if (c === "todos" || c === "log") this.tab = c;
         else if (c === "switch") this.tab = this.tab === "todos" ? "log" : "todos";
         else if (c === "leave") { this.leave(); continue; }
+        if (c === "focus") this.entered = true;
         if (this.tab === "log") this.toToday();
         this.focus();
         try { localStorage.setItem("tab", this.tab); } catch {}
@@ -175,8 +176,20 @@ export default class Notes extends View {
     if (pane) this.lastPane = pane;
     if (hidden !== (this.wasHidden ?? true)) {
       this.wasHidden = hidden;
-      if (hidden) this.leave(); else for (const ms of [30, 150, 400]) cx.timer.after(ms, () => this.focus(true));
+      if (hidden) this.leave(); else this.enter(cx);
     }
+  }
+
+  // Only pane.go gives a mod Herdr's focus, so step right until "focus" arrives.
+  enter(cx) {
+    this.entered = false;
+    const step = (n) => cx.timer.after(60, () => {
+      if (this.entered || findHidden(layout(), "notes")) return;
+      if (n === 0) { this.focus(true); return; }
+      run("pane.go", { direction: "right" });
+      step(n - 1);
+    });
+    step(8);
   }
 
   reload(cx) {
