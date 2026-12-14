@@ -19,4 +19,5 @@ case "$1" in
   end)
     hc label "$HC_TERMINAL_ID" claude.session= claude.cwd= ;;
 esac >/dev/null 2>&1
+[ "$1" = start ] && echo "Herdr session tags: the sidebar shows each Claude session as [xx], the start of its session id. When the user names a session by such a tag (\"tell 9a ...\"), run \`$HOME/.config/herdr-app/mods/space-tree/peer 9a\` to get its name, then message it by that name."
 exit 0

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Resolve a Herdr sidebar session tag (start of a Claude session id, e.g. 9a) to the session name to message.
+[ -n "$1" ] || { echo "usage: peer <tag>" >&2; exit 2; }
+out=$(for f in "$HOME"/.claude/sessions/*.json; do jq -r --arg t "$1" 'select(.sessionId | startswith($t)) | "\(.sessionId[0:6])  \(.name)  (\(.cwd))"' "$f" 2>/dev/null; done)
+[ -n "$out" ] || { echo "no live session with tag $1" >&2; exit 1; }
+echo "$out"

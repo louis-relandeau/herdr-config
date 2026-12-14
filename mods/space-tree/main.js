@@ -137,12 +137,14 @@ export default class SpaceTree extends View {
       .when(Boolean(text), (el) => el.child(div().min_w(0).truncate().when(!j.bookmark, (d) => d.italic()).child(text)));
   }
 
-  // Short handle for a terminal's session: the name's suffix ("38"), or the whole name if that suffix is shared.
+  // Short handle for a terminal's session: the shortest unique start (2+ chars) of its session id; `peer <tag>` resolves it.
   tag(term) {
-    const name = this.names.get(this.labels.get(term)?.["claude.session"]);
-    if (!name) return null;
-    const short = name.split("-").pop();
-    return [...this.names.values()].filter((n) => n.split("-").pop() === short).length > 1 ? name : short;
+    const id = this.labels.get(term)?.["claude.session"];
+    if (!id) return null;
+    const ids = [...this.names.keys()].filter((k) => k !== id);
+    let n = 2;
+    while (n < id.length && ids.some((k) => k.startsWith(id.slice(0, n)))) n++;
+    return id.slice(0, n);
   }
 
   // A SendMessage from one session to another (label claude.zap="<to>|<ms>", set by zap-hook.sh) plays once.
