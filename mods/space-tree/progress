@@ -1,0 +1,9 @@
+#!/bin/sh
+# Progress bar under this terminal's session: progress <done> <total> [failed] | progress clear
+[ -n "$HC_TERMINAL_ID" ] || exit 0
+case "$1" in
+  clear) v= ;;
+  *) v=$(awk -v d="$1" -v n="$2" -v f="${3:-0}" 'BEGIN { if (n + 0 <= 0) exit 1; printf "%.2f|%d/%d|%d", d / n, d, n, f }') ||
+    { echo "usage: progress <done> <total> [failed] | progress clear" >&2; exit 1; } ;;
+esac
+hc label "$HC_TERMINAL_ID" "herdr.progress=$v" >/dev/null

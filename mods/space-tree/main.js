@@ -367,9 +367,21 @@ export default class SpaceTree extends View {
     return p.program?.agent || !dir ? p.program?.name ?? "terminal" : `${p.program?.name ?? "terminal"} · ${dir}`;
   }
 
-  row(id, depth, t, { on, pic, label, st, dim, click, right, dbl, tag }) {
+  // Label herdr.progress="<0..1>|<text>|<failed>", set by the progress script or gtest-progress.py.
+  progress(term) {
+    const [share, text, failed] = (this.labels.get(term)?.["herdr.progress"] ?? "").split("|");
+    return text ? { share: Math.max(0, Math.min(1, Number(share) || 0)), text, failed: Number(failed) > 0 } : null;
+  }
+
+  progressBar(id, p, inset, t) {
+    return div().absolute().left(inset).right(8).bottom(0).h(3).rounded(2).overflow_hidden().bg(t.input)
+      .child(div().id(`bar-${id}`).h(3).rounded(2).bg(p.failed ? t.blocked : t.done)
+        .w(`${p.share * 100}%`).transition("width", { duration: 400, easing: "ease-out" }));
+  }
+
+  row(id, depth, t, { on, pic, label, st, dim, click, right, dbl, tag, progress }) {
     this.item(id, click);
-    return this.mark(h_flex(), id, t).id(id).pl(14 + depth * 16).pr(8).h(28).flex_none().gap(8).items_center().text_size(12.5)
+    return this.mark(h_flex(), id, t).id(id).relative().pl(14 + depth * 16).pr(8).h(28).flex_none().gap(8).items_center().text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
       .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); if (dbl && e.click_count === 2) dbl(); })
@@ -378,7 +390,9 @@ export default class SpaceTree extends View {
       .child(h_flex().w(15).flex_none().justify_center().when(Boolean(pic), (el) => el.child(pic)))
       .when(Boolean(tag), (el) => el.child(div().flex_none().text_size(11).font_family(settings().font_family ?? "JetBrains Mono").text_color(t.dim).child(`[${tag}]`)))
       .child(div().flex_1().min_w(0).truncate().text_color(dim ? t.muted : t.foreground).child(label))
-      .child(this.status(t, st));
+      .when(Boolean(progress), (el) => el.child(div().flex_none().text_size(11).text_color(progress.failed ? t.blocked : t.dim).child(progress.text)))
+      .child(this.status(t, st))
+      .when(Boolean(progress), (el) => el.child(this.progressBar(id, progress, 37 + depth * 16, t)));
   }
 
   tabRows(s, tab, t, all, order) {
@@ -394,6 +408,7 @@ export default class SpaceTree extends View {
           on: shown && (mine.length === 1 || p.focused), pic: icon(p.program, 15, t.foreground),
           label: p.zoomed ? `${this.paneLabel(p)}  Z` : this.paneLabel(p), st: p.status,
           dim: !shown && (!p.status || p.status === "idle"), tag: p.terminal && this.tag(p.terminal),
+          progress: p.terminal && this.progress(p.terminal),
           click: () => run("pane.focus", { pane: p.pane }), ...extra,
         }),
         ...(p.terminal ? this.tree(all, p.terminal).map((k) => this.subRow(k, t, depth)) : []),
