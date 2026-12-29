@@ -106,6 +106,10 @@ export default class AgentTodos extends View {
       .on_click(() => this.toggle(address, list, i, k))
       .child(div().pt(2).child(mark))
       .child(
+        div().flex_none().text_size(13).text_color(t.dim)
+          .child(k === undefined ? `${i + 1}.` : `${i + 1}.${k + 1}`),
+      )
+      .child(
         div().flex_1().min_w(0).whitespace_normal().text_size(13)
           .text_color(done ? t.dim : doing ? t.foreground : t.muted)
           .when(done, (el) => el.line_through())
